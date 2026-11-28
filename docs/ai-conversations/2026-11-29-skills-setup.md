@@ -19,3 +19,17 @@
 
 ## Decisions
 - No official Android/Jetpack Compose skill exists; create a project skill with `skill-creator` once architecture is fixed.
+
+## Added later the same day: Google Stitch design skills
+Installed at project level in `.claude/skills/`, copied from github.com/google-labs-code/stitch-skills (commit `93bfff7`, Apache-2.0):
+- `generate-design` — generate and edit screens in Stitch from prompts or images
+- `manage-design-system` — create and apply a design system in Stitch
+- `upload-to-stitch` — upload local images, HTML or design docs to a Stitch project
+- `enhance-prompt` — turn a rough UI idea into a Stitch-ready prompt
+- `design-md` — write a `DESIGN.md` design system from a Stitch project
+- `taste-design` — a stricter `DESIGN.md` that avoids generic-looking UI
+
+Notes:
+- The three skills from the `stitch-design` plugin had names prefixed `stitch::`; the prefix was removed locally so each name matches its folder.
+- Not installed, because they target web code rather than an Android app: `code-to-design`, `extract-static-html`, `extract-design-md`, `stitch-loop`, `site-md`, and the whole `stitch-build` plugin (React, shadcn, Remotion).
+- These skills call the Stitch MCP server, which is not yet connected. Setup: https://stitch.withgoogle.com/docs/mcp/setup/
