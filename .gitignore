@@ -1,0 +1,47 @@
+# ---------- Android / Gradle ----------
+.gradle/
+build/
+/captures
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+output-metadata.json
+
+# Local configuration (SDK path, secrets)
+local.properties
+*.keystore
+*.jks
+keystore.properties
+google-services.json
+secrets.properties
+.env
+.env.*
+
+# ---------- Android Studio / IntelliJ ----------
+*.iml
+.idea/*
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+.navigation/
+
+# ---------- Kotlin ----------
+.kotlin/
+
+# ---------- Logs / temp ----------
+*.log
+*.tmp
+*.swp
+*~
+
+# ---------- OS ----------
+.DS_Store
+Thumbs.db
+
+# ---------- AI tools (local-only state) ----------
+.claude/settings.local.json
+
+# NOTE: docs/ (AI conversations + project scope) is intentionally tracked.
