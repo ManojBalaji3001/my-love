@@ -5,6 +5,8 @@ Project documentation tracked in git.
 | Path | Purpose |
 |------|---------|
 | [`PROJECT_SCOPE.md`](PROJECT_SCOPE.md) | What the app is, goals, in/out of scope, tech stack, milestones |
+| [`SCREEN_FLOW.md`](SCREEN_FLOW.md) | What the user sees, screen by screen, in each of the three user states |
+| [`ADMIN_PANEL.md`](ADMIN_PANEL.md) | Staff admin panel: roles, user management, data requests, Stories moderation, backend design |
 | [`ai-conversations/`](ai-conversations/) | Log of AI-assisted sessions: decisions, prompts, outcomes |
 
 ## Logging AI conversations
