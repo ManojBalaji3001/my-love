@@ -1,5 +1,8 @@
 package com.mb.mylove.ui.me
 
+import android.widget.Toast
+import androidx.compose.material3.Button
+import androidx.compose.ui.semantics.Role
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -36,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import com.mb.mylove.ui.common.Links
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -114,6 +119,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignIn: () -> Unit, session: Session, v
     // The phone's notification setting can change while we are away in system settings, so re-read it on return.
     var notificationsOn by remember { mutableStateOf(viewModel.notificationsEnabled()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { notificationsOn = viewModel.notificationsEnabled() }
+    val uriHandler = LocalUriHandler.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notificationsOn = viewModel.notificationsEnabled()
         // Refused, or refused before so the system no longer asks: the phone's settings are the only way left.
@@ -221,6 +227,16 @@ fun SettingsScreen(onBack: () -> Unit, onSignIn: () -> Unit, session: Session, v
 
             SectionCard(title = stringResource(R.string.about)) {
                 Text(stringResource(R.string.version_value, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
+                LinkRow(stringResource(R.string.privacy_policy)) { uriHandler.openUri(Links.PRIVACY) }
+                LinkRow(stringResource(R.string.terms_of_use)) { uriHandler.openUri(Links.TERMS) }
+                LinkRow(stringResource(R.string.contact_us)) { uriHandler.openUri(Links.CONTACT) }
+                val subject = stringResource(R.string.email_subject, BuildConfig.VERSION_NAME)
+                val noEmailApp = stringResource(R.string.no_email_app, Links.SUPPORT_EMAIL)
+                Button(
+                    onClick = {
+                        if (!Links.emailSupport(context, subject)) Toast.makeText(context, noEmailApp, Toast.LENGTH_LONG).show()
+                    },
+                ) { Text(stringResource(R.string.email_us)) }
             }
         }
     }
@@ -319,5 +335,16 @@ fun PinField(label: String, value: String, modifier: Modifier = Modifier, onValu
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
         modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** A full-width row that opens a web page. */
+@Composable
+private fun LinkRow(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
     )
 }

@@ -246,6 +246,13 @@
     <string name="account_and_backup">Account and backup</string>
     <string name="account_and_backup_body">Not signed in. Sign in to link with your partner. Google Drive backup arrives in a later version.</string>
     <string name="about">About</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="terms_of_use">Terms and conditions</string>
+    <string name="contact_us">Contact us</string>
+    <string name="email_us">Email us</string>
+    <string name="email_subject">My Love %1$s: </string>
+    <string name="no_email_app">No email app found. Write to us at %1$s</string>
+    <string name="sign_in_agreement">By signing in you agree to the terms and conditions and the privacy policy.</string>
     <string name="version_value">Version %1$s (build %2$d)</string>
 
     <!-- Notifications -->

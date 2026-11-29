@@ -48,3 +48,6 @@ Thumbs.db
 
 # Private keys (the admin decryption key must never be committed)
 *.pem
+
+# Firebase CLI cache
+.firebase/

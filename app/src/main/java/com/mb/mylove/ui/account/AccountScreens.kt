@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import com.mb.mylove.ui.common.Links
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -302,6 +304,7 @@ fun AccountScreen(onBack: () -> Unit, viewModel: AccountViewModel = hiltViewMode
 @Composable
 private fun SignInContent(ui: AccountUiState, viewModel: AccountViewModel) {
     val activity = LocalContext.current.findActivity()
+    val uriHandler = LocalUriHandler.current
     var phoneMode by rememberSaveable { mutableStateOf(false) }
     var number by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -312,6 +315,15 @@ private fun SignInContent(ui: AccountUiState, viewModel: AccountViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    Text(
+        stringResource(R.string.sign_in_agreement),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row {
+        TextButton(onClick = { uriHandler.openUri(Links.TERMS) }) { Text(stringResource(R.string.terms_of_use)) }
+        TextButton(onClick = { uriHandler.openUri(Links.PRIVACY) }) { Text(stringResource(R.string.privacy_policy)) }
+    }
 
     when {
         ui.verificationId != null -> {
