@@ -1,0 +1,161 @@
+rules_version = '2';
+
+// Security rules for My Love. Everything is denied unless a rule below allows it.
+//
+// Collections
+//   users/{uid}         One per signed-in user. Private to the owner and, once linked, the partner.
+//   loveIds/{code}      Maps a 6-character Love ID to its owner and their public key.
+//   linkRequests/{uid}  A request to link, keyed by the sender, so each user has at most one open.
+//   couples/{id}        Created when the owner of a Love ID accepts a request.
+//
+// Linking and unlinking each write several documents in one batch. getAfter() reads a document as
+// it will be once the batch is applied, which is how the rules check that the whole batch is
+// consistent: nobody can end up half-linked, or linked to two people.
+//
+// Anything a person wrote (a name, a date) is encrypted on the phone before it is sent, so the
+// rules can only check that such a field is a string of sane size, never what it says.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function couplePath(id) { return /databases/$(database)/documents/couples/$(id); }
+    function loveIdPath(code) { return /databases/$(database)/documents/loveIds/$(code); }
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function cipher(value) { return value is string && value.size() >= 20 && value.size() <= 4000; }
+    function publicKey(value) { return value is string && value.size() >= 300 && value.size() <= 800; }
+    function validAgeBand(band) { return band in ['AGE_13_TO_15', 'AGE_16_TO_17', 'ADULT']; }
+
+    match /users/{uid} {
+      // The owner, or the partner (someone whose own record points at the same couple).
+      allow read: if signedIn() && (
+        uid == me() ||
+        (resource.data.coupleId != null && resource.data.coupleId == get(userPath(me())).data.coupleId)
+      );
+
+      // Created together with the Love ID, never already linked.
+      allow create: if signedIn() && uid == me()
+        && request.resource.data.keys().hasOnly(['profile', 'publicKey', 'ageBand', 'loveId', 'coupleId', 'createdAt', 'updatedAt'])
+        && cipher(request.resource.data.profile)
+        && publicKey(request.resource.data.publicKey)
+        && validAgeBand(request.resource.data.ageBand)
+        && request.resource.data.coupleId == null
+        && request.resource.data.loveId is string
+        && getAfter(loveIdPath(request.resource.data.loveId)).data.uid == me();
+
+      allow update: if signedIn() && (
+        // The owner edits their own profile. The Love ID never changes.
+        (uid == me()
+          && changedKeys().hasOnly(['profile', 'publicKey', 'ageBand', 'updatedAt'])
+          && cipher(request.resource.data.profile)
+          && publicKey(request.resource.data.publicKey)
+          && validAgeBand(request.resource.data.ageBand))
+        ||
+        // Linking: coupleId goes from empty to a couple that is being created in this same batch
+        // and that lists this user as a member. Either member's record may be written by the
+        // one who accepts.
+        (changedKeys().hasOnly(['coupleId', 'updatedAt'])
+          && resource.data.coupleId == null
+          && request.resource.data.coupleId is string
+          && !exists(couplePath(request.resource.data.coupleId))
+          && getAfter(couplePath(request.resource.data.coupleId)).data.status == 'active'
+          && uid in getAfter(couplePath(request.resource.data.coupleId)).data.members
+          && me() in getAfter(couplePath(request.resource.data.coupleId)).data.members)
+        ||
+        // Unlinking: coupleId is cleared, and the couple is marked unlinked in the same batch.
+        (changedKeys().hasOnly(['coupleId', 'updatedAt'])
+          && resource.data.coupleId is string
+          && request.resource.data.coupleId == null
+          && getAfter(couplePath(resource.data.coupleId)).data.status == 'unlinked'
+          && me() in getAfter(couplePath(resource.data.coupleId)).data.members)
+      );
+
+      // An account can be deleted only after unlinking.
+      allow delete: if signedIn() && uid == me() && resource.data.coupleId == null;
+    }
+
+    match /loveIds/{code} {
+      // Anyone signed in can look up one ID they were given. Nobody can list them.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && code.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['uid', 'publicKey'])
+        && request.resource.data.uid == me()
+        && publicKey(request.resource.data.publicKey)
+        && getAfter(userPath(me())).data.loveId == code;
+
+      allow update: if signedIn() && resource.data.uid == me()
+        && changedKeys().hasOnly(['publicKey'])
+        && publicKey(request.resource.data.publicKey);
+
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /linkRequests/{fromUid} {
+      // The sender may look at their own slot even while it is empty, so the app can wait for it.
+      allow read: if signedIn() && (fromUid == me() || resource.data.to == me());
+
+      allow create: if signedIn() && fromUid == me()
+        && request.resource.data.keys().hasOnly(['from', 'fromPublicKey', 'to', 'toLoveId', 'sealed', 'createdAt'])
+        && request.resource.data.from == me()
+        && publicKey(request.resource.data.fromPublicKey)
+        && cipher(request.resource.data.sealed)
+        && request.resource.data.to != me()
+        && request.resource.data.toLoveId is string
+        && get(loveIdPath(request.resource.data.toLoveId)).data.uid == request.resource.data.to
+        && get(userPath(me())).data.coupleId == null;
+
+      allow update: if false;
+
+      // The sender cancels, or the receiver declines or accepts.
+      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+    }
+
+    match /couples/{coupleId} {
+      allow read: if signedIn() && me() in resource.data.members;
+
+      // Only the person a request was sent to can create the couple, and only in a batch that
+      // also points both users at it. Because a user's coupleId can only be set when it is empty,
+      // this also guarantees one partner at a time.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'status', 'keys', 'profiles', 'startDate', 'createdAt', 'createdBy'])
+        && request.resource.data.keys is map
+        && request.resource.data.profiles is map
+        && (request.resource.data.startDate == null || cipher(request.resource.data.startDate))
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] != request.resource.data.members[1]
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdBy == me()
+        && request.resource.data.members[1] == me()
+        && get(/databases/$(database)/documents/linkRequests/$(request.resource.data.members[0])).data.to == me()
+        && getAfter(userPath(request.resource.data.members[0])).data.coupleId == coupleId
+        && getAfter(userPath(request.resource.data.members[1])).data.coupleId == coupleId;
+
+      allow update: if signedIn() && me() in resource.data.members && (
+        // Either partner unlinks: both records must be cleared in the same batch.
+        (changedKeys().hasOnly(['status', 'unlinkedAt', 'unlinkedBy'])
+          && resource.data.status == 'active'
+          && request.resource.data.status == 'unlinked'
+          && request.resource.data.unlinkedBy == me()
+          && getAfter(userPath(resource.data.members[0])).data.coupleId == null
+          && getAfter(userPath(resource.data.members[1])).data.coupleId == null)
+        ||
+        // Either partner updates the encrypted shared data while linked: the couple's key wrapped
+        // for each member, each member's encrypted profile, and the encrypted start date.
+        (changedKeys().hasOnly(['keys', 'profiles', 'startDate'])
+          && resource.data.status == 'active'
+          && request.resource.data.keys is map
+          && request.resource.data.keys.keys().hasOnly(resource.data.members)
+          && request.resource.data.profiles is map
+          && request.resource.data.profiles.keys().hasOnly(resource.data.members)
+          && (request.resource.data.startDate == null || cipher(request.resource.data.startDate)))
+      );
+
+      allow delete: if false;
+    }
+  }
+}

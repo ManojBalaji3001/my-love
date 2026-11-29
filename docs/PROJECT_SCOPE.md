@@ -379,6 +379,7 @@ The app is free and paid for by ads, using Google AdMob.
 | Architecture | MVVM with repositories, single activity, Hilt for DI | Simple, testable, well documented |
 | Auth | Firebase Auth with Google sign-in or phone number (SMS code), optional | Matches the sign-in decision; both can be attached to one account |
 | Local storage | Room database; photos in app-private storage | Local features and the journals must work with no account |
+| Toolchain | Android Gradle Plugin 9.2.1, Kotlin 2.4.21, KSP 2.3.14, compile SDK 37, Compose BOM 2026.09.00 | The Compose version is one release behind the newest because the newest needs SDK 37.1, which is not installed on the development machine |
 | Couple data | Cloud Firestore with offline persistence | Real-time sync between two phones |
 | Shared journal photos, Stories photos | Firebase Storage | Firestore cannot hold images |
 | Server logic | Cloud Functions | Points, limits, levels, streaks, Couple Goals Board ranks and cloud notifications are computed on the server so neither phone can fake them |
@@ -406,7 +407,7 @@ Each milestone ends with something that can be installed and tried. Notification
 | # | Milestone | Contents | Status |
 |---|-----------|----------|--------|
 | 1 | Project setup and git init | | Done (2026-11-29) |
-| 2 | Foundation (works with no sign-in) | App shell with RTL-ready layouts, age gate, automatic language with the `unsupported_language` event, profile, settings (notification switch, About), Remote Config with the mandatory and optional update prompts, local storage, People records and notes, calendar and important dates, days-together counter, local notification framework, Analytics and Crashlytics | |
+| 2 | Foundation (works with no sign-in) | App shell with RTL-ready layouts, age gate, automatic language with the `unsupported_language` event, profile, settings (notification switch, About), Remote Config with the mandatory and optional update prompts, local storage, People records and notes, calendar and important dates, days-together counter, local notification framework, Analytics and Crashlytics | In progress: everything except Remote Config, the update prompts, Firebase Analytics and Crashlytics, which need the Firebase project |
 | 3 | Sign-in and linking | Google and phone-number sign-in, age band, Love ID / link / QR, couple profile, local partner record attached on linking, "We live apart", Firestore security rules with automated tests, basic unlink | |
 | 4 | Core loop | Respect (daily limit, required note, 5-minute edit and undo, card, Golden Heart, Treasured), Moments, Our Story, Cloud Functions base, cloud notifications, in-app notification list | |
 | 5 | Pokes and daily rituals | Pokes (starting set), Question of the Day with the bundled bank, Vibe Check, love note, daily check-in notifications and page, widget | |
@@ -418,6 +419,37 @@ Each milestone ends with something that can be installed and tried. Notification
 | 11 | Stories | Posts, photos, likes, comments, sharing, visibility (Everyone, Only me), report and block, public profile card, photo screening, moderation queues, sanctions and appeals, interstitial ads | |
 | 12 | Languages | Machine translation into the 8 other languages, RTL check in Arabic | |
 | 13 | Release | Banner and app open ads with the consent form, share cards, yearly recap, download my data, account deletion, admin data requests, dashboard and announcements, privacy policy and terms, Google Play data safety form, Play Store listing, closed test with real couples | |
+
+### Build status (2026-11-29, branch `v1-dev`)
+Built and running on an emulator:
+- First launch: welcome, age gate, about you, your person (Love, Crush or Bestie with a pet name).
+- Vibe, Journal and Me tabs. The Us and Stories tabs show placeholders that say what is not built yet.
+- People, Calendar with the ready-made date types, and date reminders.
+- Journals with up to 2 photos per entry, a month view and "On this day".
+- Daily check-in, Question of the Day (60 questions so far, not 365), Vibe Check.
+- Settings: notifications switch, check-in times, language, theme, "We live apart", version.
+- App lock with PIN and fingerprint or face.
+- **Sign-in** with Google or phone number, and the account screen: Love ID, QR code, share, sign out, delete account.
+- **Couple linking:** send a request by Love ID or QR scan, accept or decline, choose between two start dates, unlink. The partner's name and the start date are written onto the local partner record.
+- **Encryption before upload:** names, link requests and the couple's shared data are encrypted on the phone. See "Encrypted data" in [`ADMIN_PANEL.md`](ADMIN_PANEL.md).
+- **Firestore security rules** (`firebase/firestore.rules`) with 21 tests (`firebase/rules-test`).
+- Firebase Analytics.
+- **Ads** (AdMob): the consent check, the under-18 rules, a banner on the Calendar, the app open ad with its rules, and the interstitial with its 60-second gap. The interstitial has nothing to follow yet, because Stories posts and comments are not built. Debug builds show Google's test ads only. Banners on the Stories feed, Couple Goals Board and Rewards wait for those screens. Changing ad settings from the admin panel waits for Remote Config.
+
+Pulled forward from later milestones because they need no server: the daily rituals (milestone 5) and journals and app lock (milestone 8).
+
+Ads were tested on an emulator with test ads: the banner and the app open ad both appeared. The consent form itself could not be tested, because no privacy message has been created in the AdMob account yet.
+
+How sign-in and linking were tested: against the local Firebase emulators, with two phone-number test accounts on one Android emulator. Not yet tested: Google sign-in, a real SMS, QR scanning, and two real phones against the live project.
+
+Linking details not built yet: the invite link (needs a web address), the couple name, couple photo and country, the unlink archive and its 7-day deletion (needs Cloud Functions), and a notification to the partner on link or unlink (needs cloud notifications).
+
+Not started:
+- Everything a linked couple does together: Respect, Pokes, Moments, Wishes, Goals, Surprises, rewards, Our Story, Insights, the Couple Goals Board.
+- Stories, cloud notifications, Remote Config and the update prompts, Crashlytics, the admin panel.
+- **Google Drive backup:** needs a Google Cloud OAuth client.
+- **In-app updates and release:** need the Play Console.
+- The home screen widget, the other 8 languages (the language switch exists but only English text is in the app), and the remaining 305 daily questions.
 
 ## How we will know it works
 Three numbers, watched from the first closed test:
@@ -441,6 +473,7 @@ Before a module is built, its spec must settle the rules a developer would other
 - **Sign-in on a second device:** how local data and existing account data are merged.
 - **Age:** a reinstall asks for the date of birth again; how far that weakens the 16+ rules and whether anything should be done about it.
 - **Backup:** restore conflicts; whether the Drive backup is encrypted.
+- **Encryption:** decided 2026-11-29. Data is encrypted on the phone before upload. Only the couple can read their private content; staff can decrypt account data only.
 - **App lock:** recovery from a forgotten PIN.
 - **Analytics:** the event list and consent flow.
 - **Stories:** text limits; whether comments can be anonymous; whether the author can turn comments off.

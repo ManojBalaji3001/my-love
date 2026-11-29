@@ -39,6 +39,51 @@ At launch the only staff member is the owner, who holds the Owner role and does 
 - Sessions expire after 8 hours. Admin accounts are separate from the staff member's personal My Love account.
 - The panel is hosted on its own address and is not linked from the app or any public page.
 
+## Encrypted data
+
+Everything a person wrote is encrypted on their phone before it is sent to the server. Opening the database in the Firebase console shows unreadable text for those fields. There are three kinds, and staff can open only the first.
+
+| Kind | First byte | What it holds | Who can decrypt |
+|------|-----------|---------------|-----------------|
+| **Admin box** | `01` | Account data: the user's name (`users/{uid}.profile`) | The holder of the admin private key |
+| **User box** | `02` | A link request's sender name and start date (`linkRequests/{uid}.sealed`) | Only the receiver's phone |
+| **Couple data** | `03` | The couple's shared data: each partner's name for the other, the start date (`couples/{id}.profiles`, `.startDate`), and later Respect notes, love notes, wishes and shared journal entries | Only the two partners' phones |
+
+Not encrypted, because the server needs them to apply its rules: user and couple IDs, the Love ID, the age band (13 to 15, 16 to 17, 18 or over), link status, public keys and timestamps. Stories posts and comments are public content and are stored readable, so they can be moderated.
+
+**Why staff cannot open kinds 2 and 3.** Each account's private key is created inside the phone's secure key store and cannot be copied out. A couple's key is made on one partner's phone and stored on the server only in a form wrapped for each partner's key. Nobody else, including the owner, holds a key that opens it. This is what enforces ground rule 1.
+
+**What follows from that:**
+- If both partners lose their phones or reinstall the app at the same time, the couple's shared content cannot be recovered, by them or by us. If only one does, the other partner's phone passes the key on automatically the next time it opens the app.
+- A data export (section 3) can include account data in readable form, but the couple's private content only as the encrypted text. The readable copy of that content is produced by the user's own app.
+
+### The admin key
+- An RSA 3072-bit key pair. The public half is built into the app (`app/src/main/java/com/mb/mylove/crypto/AdminKey.kt`). The private half was generated on the owner's computer as `keystore/my-love-admin-private-key.pem`; it is excluded from git and must never be committed, emailed or put in the app.
+- **Before launch:** move the private key into Google Secret Manager, readable only by the admin Cloud Functions, and keep one offline copy (for example a printed copy or an encrypted USB drive in a safe place). Delete the file from the development computer.
+- **If the key is lost:** staff can no longer read names in the panel. Users are unaffected. Fix: generate a new pair, ship the new public key in an app update; each app re-sends its profile the next time the name changes or the user signs in.
+- **If the key leaks:** whoever has it and a copy of the database can read users' names, nothing more. Rotate it the same way.
+
+### How to decrypt an admin box
+With the tool in the repository (needs Node.js only):
+
+```
+node firebase/admin-tools/decrypt.mjs keystore/my-love-admin-private-key.pem "<value of users/{uid}.profile>"
+```
+
+It prints the JSON inside, for example `{"name":"Priya"}`. The admin Cloud Functions will call the same `openAdminBox` function, so the panel shows names without staff ever handling the key.
+
+The format, for anyone implementing it elsewhere. The value is base64; decoded, it is:
+
+| Bytes | Content |
+|-------|---------|
+| 1 | Kind, `01` |
+| 2 | Length *n* of the wrapped key, big-endian |
+| *n* | An AES-256 key encrypted with RSA-OAEP (SHA-256, MGF1 with SHA-256) to the admin public key |
+| 12 | The AES-GCM nonce |
+| rest | The AES-256-GCM ciphertext; its last 16 bytes are the authentication tag |
+
+Decrypt the wrapped key with the admin private key, then decrypt the rest with that AES key and nonce. The plaintext is UTF-8 JSON.
+
 ## Sections of the panel
 
 ### 1. Dashboard

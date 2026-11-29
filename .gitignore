@@ -45,3 +45,6 @@ Thumbs.db
 .claude/settings.local.json
 
 # NOTE: docs/ (AI conversations + project scope) is intentionally tracked.
+
+# Private keys (the admin decryption key must never be committed)
+*.pem
